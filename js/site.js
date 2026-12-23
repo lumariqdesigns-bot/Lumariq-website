@@ -199,73 +199,84 @@ async function loadTestimonials() {
 ============================================= */
 async function loadFeaturedProjects() {
   const grid = document.getElementById('projectsGrid');
+  const moreGrid = document.getElementById('projectsMoreGrid');
+  const moreAction = document.getElementById('projectsMoreAction');
+  const moreButton = document.getElementById('projectsMoreButton');
+  const moreLabel = document.getElementById('projectsMoreLabel');
   if (!grid) return;
+  grid.innerHTML = '';
+  if (moreAction) moreAction.hidden = true;
+  if (moreGrid) { moreGrid.hidden = true; moreGrid.innerHTML = ''; }
+  if (moreButton) { moreButton.setAttribute('aria-expanded', 'false'); moreButton.onclick = null; }
+  if (moreLabel) moreLabel.textContent = 'View all projects';
 
   const { data, error } = await sb
     .from('projects')
-    .select('id, title, category, location, year, cover_image_url, slug')
+    .select('id,title,category,location,year,cover_image_url,slug,featured,status,sort_order')
     .eq('status', 'published')
-    .eq('featured', true)
     .order('sort_order', { ascending: true });
 
   if (error) {
     console.error('[site.js] loadFeaturedProjects:', error);
-    grid.innerHTML = '';
     return;
   }
 
-  if (!data || !data.length) {
-    grid.innerHTML = `
-      <div style="grid-column:1/-1;padding:80px 0;text-align:center;
-        font-family:'Cormorant Garamond',serif;font-style:italic;
-        color:rgba(31,15,8,0.25);font-size:1rem;letter-spacing:.06em;">
-        No featured projects yet.
-      </div>`;
-    return;
+  // Guard the public boundary and preserve the editorial three-card layout.
+  const published = (data || []).filter(project => project.status === 'published');
+  const featured = published.filter(project => project.featured === true).slice(0, 3);
+  const featuredIds = new Set(featured.map(project => project.id));
+  const additional = published.filter(project => !featuredIds.has(project.id));
+
+  if (!featured.length) {
+    grid.innerHTML = '<div style="grid-column:1/-1;padding:80px 0;text-align:center;font-style:italic;color:rgba(31,15,8,0.25);">No featured projects yet.</div>';
+  } else {
+    featured.forEach((project, index) => renderProjectCard(grid, project, index));
   }
 
-  grid.innerHTML = '';
-
-  const delayClasses = ['', 'reveal-delay-1', 'reveal-delay-2', 'reveal-delay-3'];
-
-  data.forEach((project, index) => {
-    const delay = delayClasses[index] || '';
-
-    const bgStyle = project.cover_image_url
-      ? `background-image:url('${esc(project.cover_image_url)}');background-size:cover;background-position:center;`
-      : `background:linear-gradient(135deg,#cfc6b4 0%,#d9d2c4 100%);`;
-
-    const meta = [project.category, project.location, project.year].filter(Boolean).join(' · ');
-
-    // A button, not a link — clicking opens the gallery popup on this
-    // same page instead of navigating away. Name/location/category sit
-    // visibly below the image, not hidden behind a hover effect.
-    const card        = document.createElement('button');
-    card.type          = 'button';
-    card.className    = `project-card reveal ${delay}`.trim();
-    card.style.cssText = 'text-decoration:none;color:inherit;display:block;width:100%;text-align:left;background:none;border:none;padding:0;font:inherit;';
-
-    card.innerHTML = `
-      <div class="project-image">
-        <div class="project-bg" style="${bgStyle}"></div>
-      </div>
-      <div class="project-info">
-        <p class="project-category">${esc(meta)}</p>
-        <h3 class="project-title">${esc(project.title)}</h3>
-      </div>`;
-
-    card.addEventListener('click', () => openProjectGallery(project.id, project.title));
-
-    grid.appendChild(card);
-
-    // Scroll reveal
-    if (window._revealObserver) window._revealObserver.observe(card);
-
-    // Cursor hover
-    addCursorHover(card);
-  });
+  if (!additional.length || !moreAction || !moreGrid || !moreButton || !moreLabel) return;
+  moreAction.hidden = false;
+  let rendered = false;
+  moreButton.onclick = () => {
+    const expanded = moreButton.getAttribute('aria-expanded') === 'true';
+    moreGrid.hidden = expanded;
+    moreButton.setAttribute('aria-expanded', String(!expanded));
+    moreLabel.textContent = expanded ? 'View all projects' : 'Show fewer projects';
+    if (!expanded && !rendered) {
+      additional.forEach((project, index) => renderProjectCard(moreGrid, project, index));
+      rendered = true;
+    }
+  };
 }
 
+function renderProjectCard(grid, project, index) {
+  const delayClasses = ['', 'reveal-delay-1', 'reveal-delay-2', 'reveal-delay-3'];
+  const delay = delayClasses[index % delayClasses.length];
+  const meta = [project.category, project.location, project.year].filter(Boolean).join(' · ');
+  const card = document.createElement('button');
+  card.type = 'button';
+  card.className = 'project-card reveal ' + delay;
+  card.style.cssText = 'text-decoration:none;color:inherit;display:block;width:100%;text-align:left;background:none;border:none;padding:0;font:inherit;';
+  card.innerHTML = `
+    <div class="project-image">
+      <div class="project-bg"></div>
+    </div>
+    <div class="project-info">
+      <p class="project-category">${esc(meta)}</p>
+      <h3 class="project-title">${esc(project.title)}</h3>
+    </div>`;
+  const background = card.querySelector('.project-bg');
+  if (project.cover_image_url) {
+    background.style.backgroundImage = 'url(' + JSON.stringify(project.cover_image_url) + ')';
+    background.style.backgroundSize = 'cover';
+    background.style.backgroundPosition = 'center';
+  } else {
+    background.style.background = 'linear-gradient(135deg,#cfc6b4 0%,#d9d2c4 100%)';
+  }
+  card.addEventListener('click', () => openProjectGallery(project.id, project.title));
+  grid.appendChild(card);
+  if (window._revealObserver) window._revealObserver.observe(card);
+  addCursorHover(card);
+}
 /* =============================================
    CURSOR HOVER HELPER
 ============================================= */
@@ -285,47 +296,60 @@ function addCursorHover(el) {
    photos in a grid, right here on the homepage.
 ============================================= */
 let galleryPrevOverflow = '';
+let galleryPreviousFocus = null;
+let galleryRequestSequence = 0;
 
 async function openProjectGallery(projectId, title) {
   const modal = document.getElementById('galleryModal');
-  const grid  = document.getElementById('galleryModalGrid');
+  const grid = document.getElementById('galleryModalGrid');
   const titleEl = document.getElementById('galleryModalTitle');
-  if (!modal || !grid) return;
-
+  const closeButton = document.getElementById('galleryModalClose');
+  if (!modal || !grid || !titleEl) return;
+  const sequence = ++galleryRequestSequence;
   titleEl.textContent = title || '';
-  grid.innerHTML = '<div class="gallery-modal-empty">Loading…</div>';
-  galleryPrevOverflow = document.body.style.overflow;
+  grid.innerHTML = '<div class="gallery-modal-empty">Loading.</div>';
+  if (!modal.classList.contains('open')) {
+    galleryPreviousFocus = document.activeElement;
+    galleryPrevOverflow = document.body.style.overflow;
+  }
   document.body.style.overflow = 'hidden';
   modal.classList.add('open');
-
+  modal.setAttribute('aria-hidden', 'false');
+  closeButton?.focus();
   try {
-    const [{ data: project }, { data: images }] = await Promise.all([
-      sb.from('projects').select('cover_image_url').eq('id', projectId).single(),
-      sb.from('project_images').select('image_url').eq('project_id', projectId).order('sort_order', { ascending: true }),
-    ]);
-
+    // Do not fetch gallery images for a draft or inaccessible project.
+    const { data: project, error: projectError } = await sb.from('projects')
+      .select('cover_image_url,status').eq('id', projectId).eq('status', 'published').single();
+    if (sequence !== galleryRequestSequence) return;
+    if (projectError || project?.status !== 'published') throw projectError || new Error('Project unavailable');
+    const { data: images, error: imageError } = await sb.from('project_images')
+      .select('image_url').eq('project_id', projectId).order('sort_order', { ascending: true });
+    if (sequence !== galleryRequestSequence) return;
+    if (imageError) throw imageError;
     const urls = [];
-    if (project?.cover_image_url) urls.push(project.cover_image_url);
+    if (project.cover_image_url) urls.push(project.cover_image_url);
     (images || []).forEach(img => {
       if (img.image_url && !urls.includes(img.image_url)) urls.push(img.image_url);
     });
-
     grid.innerHTML = urls.length
       ? urls.map(u => `<img src="${esc(u)}" alt="" loading="lazy">`).join('')
       : '<div class="gallery-modal-empty">No images yet for this project.</div>';
   } catch (e) {
+    if (sequence !== galleryRequestSequence) return;
     console.error('[site.js] openProjectGallery:', e);
-    grid.innerHTML = '<div class="gallery-modal-empty">Couldn\'t load images.</div>';
+    grid.innerHTML = '<div class="gallery-modal-empty">Could not load images.</div>';
   }
 }
 
 function closeProjectGallery() {
   const modal = document.getElementById('galleryModal');
-  if (!modal) return;
+  if (!modal || !modal.classList.contains('open')) return;
+  galleryRequestSequence++;
   modal.classList.remove('open');
   document.body.style.overflow = galleryPrevOverflow;
+  galleryPreviousFocus?.focus();
+  modal.setAttribute('aria-hidden', 'true');
 }
-
 window.openProjectGallery  = openProjectGallery;
 window.closeProjectGallery = closeProjectGallery;
 
