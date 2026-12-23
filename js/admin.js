@@ -33,6 +33,25 @@ let currentUser      = null;
 let allProjects      = [];          // cached project list for the projects panel
 let editingImages    = [];          // [{id, url, path, is_cover, sort_order}] for open modal
 let editingProjectId = null;        // null = new project, string = edit mode
+let originalImageIds = new Set();
+let savingProject = false;
+let projectModalSequence = 0;
+
+function releaseImagePreview(img) {
+  if (img?.previewUrl) URL.revokeObjectURL(img.previewUrl);
+}
+function clearProjectDraft() {
+  editingImages.forEach(releaseImagePreview);
+  editingImages = [];
+  originalImageIds = new Set();
+}
+function normalizeGalleryOrder() {
+  editingImages.forEach((img, index) => { img.sort_order = index; });
+  if (editingImages.length) {
+    const cover = editingImages.find(img => img.is_cover) || editingImages[0];
+    editingImages.forEach(img => { img.is_cover = img === cover; });
+  }
+}
 
 /* =============================================
    TOAST NOTIFICATIONS
@@ -67,6 +86,11 @@ function openModal(id) {
 }
 
 function closeModal(id) {
+  if (id === 'projectModal') {
+    if (savingProject) return;
+    projectModalSequence++;
+    clearProjectDraft();
+  }
   const el = document.getElementById(id);
   if (el) el.classList.remove('open');
 }
@@ -396,8 +420,9 @@ function wireProjectFilters() {
    PROJECT MODAL — OPEN / RESET
 ============================================= */
 async function openProjectModal(projectId = null) {
+  if (savingProject) return;
+  const sequence = ++projectModalSequence;
   editingProjectId = projectId;
-  editingImages    = [];
 
   resetProjectForm();
 
@@ -412,6 +437,7 @@ async function openProjectModal(projectId = null) {
       .eq('id', projectId)
       .single();
 
+    if (sequence !== projectModalSequence) return;
     if (error) {
       toast('Failed to load project', 'error');
       logError('openProjectModal', error);
@@ -432,14 +458,28 @@ async function openProjectModal(projectId = null) {
     setChecked('pPublished', p.status === 'published');
     setChecked('pFeatured',  p.featured || false);
 
-    // Load gallery images
-    const { data: imgs } = await sb
+    // Loading an incomplete gallery must never enable edits or removals.
+    const { data: imgs, error: galleryError } = await sb
       .from('project_images')
-      .select('*')
+      .select('id,project_id,image_url,sort_order')
       .eq('project_id', projectId)
       .order('sort_order', { ascending: true });
-
-    editingImages = imgs || [];
+    if (sequence !== projectModalSequence) return;
+    if (galleryError) {
+      logError('openProjectModal gallery', galleryError);
+      toast('Failed to load gallery. Nothing changed.', 'error');
+      return;
+    }
+    originalImageIds = new Set((imgs || []).map(img => img.id));
+    editingImages = (imgs || []).map(img => ({
+      id: img.id, url: img.image_url,
+      sort_order: img.sort_order, is_cover: img.image_url === p.cover_image_url,
+    }));
+    // Legacy projects may have a cover URL without a gallery row.
+    if (p.cover_image_url && !editingImages.some(img => img.is_cover)) {
+      editingImages.unshift({ id: null, url: p.cover_image_url, is_cover: true });
+    }
+    normalizeGalleryOrder();
     renderGallery();
   }
 
@@ -452,7 +492,7 @@ function resetProjectForm() {
   setVal('projectId', '');
   const slugField = document.getElementById('pSlug');
   if (slugField) delete slugField.dataset.manual;
-  editingImages = [];
+  clearProjectDraft();
   clearEl('galleryGrid');
   clearEl('uploadProgressList');
 }
@@ -476,8 +516,10 @@ function clearEl(id) {
    PROJECT MODAL — SAVE
 ============================================= */
 async function saveProject() {
+  if (savingProject) return;
   const btn = document.getElementById('saveProjectBtn');
   if (!btn) return;
+  savingProject = true;
 
   btn.disabled = true;
   btn.innerHTML = '<div class="spinner"></div> Saving…';
@@ -504,62 +546,82 @@ async function saveProject() {
       sort_order  : parseInt(document.getElementById('pSortOrder')?.value) || 0,
       status      : document.getElementById('pPublished')?.checked ? 'published' : 'draft',
       featured    : document.getElementById('pFeatured')?.checked || false,
-      cover_image_url: editingImages.find(i => i.is_cover)?.url
-                    || editingImages[0]?.url
-                    || null,
+      cover_image_url: null,
     };
 
+    const creating = !editingProjectId;
     let projectId = editingProjectId;
-
-    if (projectId) {
-      // UPDATE
-      const { error } = await sb.from('projects').update(payload).eq('id', projectId);
-      if (error) throw error;
-    } else {
-      // INSERT
-      const { data, error } = await sb.from('projects').insert(payload).select('id').single();
-      if (error) throw error;
+    normalizeGalleryOrder();
+    // Create an unpublished shell to reserve an ID; retain it for retries.
+    if (!projectId) {
+      const { data, error } = await sb.from('projects')
+        .insert({ ...payload, status: 'draft', featured: false })
+        .select('id').single();
+      if (error || !data?.id) throw error || new Error('Project ID not returned');
       projectId = data.id;
+      editingProjectId = projectId;
     }
 
-    // Save newly uploaded images (no DB id yet)
-    const newImages = editingImages.filter(i => !i.id);
-
-if (newImages.length) {
-  const { error: imgErr } = await sb.from('project_images').insert(
-  newImages.map((img, idx) => ({
-    project_id: projectId,
-    image_url: img.url,
-    sort_order: img.sort_order ?? idx,
-  }))
-);
-
-  if (imgErr) {
-    console.error("project_images insert failed:", imgErr);
-    throw imgErr;
-  }
-
-  // cover_image_url already set correctly in payload above via editingImages.find(is_cover)
-}
-    // Update sort_order + is_cover for existing DB images
-    const existingImages = editingImages.filter(i => i.id);
-    for (const img of existingImages) {
-      await sb.from('project_images')
-       .update({
-    sort_order: img.sort_order
-})
-        .eq('id', img.id);
+    // Files stay local until Save. Remember successful uploads for retries.
+    for (const img of editingImages) {
+      if (img.file && !img.url) {
+        const { publicUrl } = await uploadFile(img.file, 'gallery/' + projectId);
+        if (!publicUrl) throw new Error('Upload did not return an image URL');
+        img.url = publicUrl;
+      }
     }
 
-    toast(editingProjectId ? 'Project updated' : 'Project created', 'success');
+    // Insert one row at a time and retain its ID immediately.
+    // This avoids duplicating successful rows when a later operation fails.
+    for (const img of editingImages) {
+      if (!img.id) {
+        const { data, error } = await sb.from('project_images')
+          .insert({ project_id: projectId, image_url: img.url, sort_order: img.sort_order })
+          .select('id').single();
+        if (error || !data?.id) throw error || new Error('Image ID not returned');
+        img.id = data.id;
+        originalImageIds.add(img.id);
+      }
+    }
+
+    for (const img of editingImages) {
+      const { data, error } = await sb.from('project_images')
+        .update({ sort_order: img.sort_order })
+        .eq('project_id', projectId).eq('id', img.id).select('id').single();
+      if (error || !data?.id) throw error || new Error('Gallery order was not saved');
+    }
+
+    payload.cover_image_url = editingImages.find(img => img.is_cover)?.url
+      || editingImages[0]?.url || null;
+    const { data: saved, error: saveError } = await sb.from('projects')
+      .update(payload).eq('id', projectId).select('id').single();
+    if (saveError || !saved?.id) throw saveError || new Error('Project was not saved');
+
+    // Remove only rows explicitly removed from this draft, after all writes
+    // above succeed. Do not delete storage: URLs can be shared by other projects.
+    const retainedIds = new Set(editingImages.map(img => img.id));
+    const removedIds = [...originalImageIds].filter(id => !retainedIds.has(id));
+    if (removedIds.length) {
+      const { data: removed, error } = await sb.from('project_images')
+        .delete().eq('project_id', projectId).in('id', removedIds).select('id');
+      if (error) throw error;
+      for (const row of removed || []) originalImageIds.delete(row.id);
+      if ((removed || []).length !== removedIds.length) {
+        throw new Error('Some selected images could not be removed; please retry');
+      }
+    }
+
+    toast(creating ? 'Project created' : 'Project updated', 'success');
+    savingProject = false;
     closeModal('projectModal');
     loadProjects();
     loadDashboard();
 
   } catch (e) {
     logError('saveProject', e);
-    toast('Failed to save: ' + (e.message || 'unknown error'), 'error');
+    toast('Save incomplete: ' + (e.message || 'unknown error') + '. Retry to finish.', 'error');
   } finally {
+    savingProject = false;
     btn.disabled = false;
     btn.innerHTML = `
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13">
@@ -576,42 +638,19 @@ if (newImages.length) {
 ============================================= */
 
 /** Handle one or more File objects dropped or picked. */
-async function handleFiles(files) {
-  const imageFiles = [...files].filter(file => file.type.startsWith("image/"));
-
+function handleFiles(files) {
+  if (savingProject) return;
+  const imageFiles = [...files].filter(file => file.type.startsWith('image/'));
   if (!imageFiles.length) {
-    toast("Please select image files only", "warn");
+    toast('Please select image files only', 'warn');
     return;
   }
-
   for (const file of imageFiles) {
-
-    toast(`Uploading ${file.name}...`, "info");
-
-    try {
-
-      const folder = editingProjectId
-        ? `gallery/${editingProjectId}`
-        : `gallery/temp`;
-
-      const { path, publicUrl } = await uploadFile(file, folder);
-
-      editingImages.push({
-        id: null,
-        url: publicUrl,
-        path: path,
-        sort_order: editingImages.length
-      });
-
-      renderGallery();
-
-      toast(`${file.name} uploaded`, "success");
-
-    } catch (err) {
-      console.error(err);
-      toast(`Upload failed: ${file.name}`, "error");
-    }
+    editingImages.push({ id: null, url: null, file, previewUrl: URL.createObjectURL(file) });
   }
+  normalizeGalleryOrder();
+  renderGallery();
+  toast('Images added. Save Project to upload and apply changes.', 'info');
 }
 /** Create an animated progress row in the upload list. Returns {wrap, fill}. */
 function createProgressItem(filename) {
@@ -653,19 +692,19 @@ function renderGallery() {
   editingImages.forEach((img, idx) => {
     const item       = document.createElement('div');
     item.className   = 'gallery-item' + (img.is_cover ? ' cover-img' : '');
-    item.draggable   = true;
+    item.draggable   = !savingProject;
     item.dataset.idx = idx;
 
     item.innerHTML = `
       ${img.is_cover ? `<span class="gallery-cover-badge">Cover</span>` : ''}
-      <img src="${escHtml(img.url)}" alt="" loading="lazy">
+      <img src="${escHtml(img.url || img.previewUrl)}" alt="" loading="lazy">
       <div class="gallery-item-actions">
-        <button class="icon-btn" title="Set as cover" data-set-cover="${idx}">
+        <button type="button" class="icon-btn" title="Set as cover" data-set-cover="${idx}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
             <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
           </svg>
         </button>
-        <button class="icon-btn danger" title="Remove image" data-remove-img="${idx}">
+        <button type="button" class="icon-btn danger" title="Remove image" data-remove-img="${idx}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
             <polyline points="3 6 5 6 21 6"/>
             <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/>
@@ -686,34 +725,20 @@ function renderGallery() {
     // Set as cover
     item.querySelector('[data-set-cover]').addEventListener('click', e => {
       e.stopPropagation();
+      if (savingProject) return;
       editingImages.forEach((im, k) => { im.is_cover = (k === idx); });
       renderGallery();
     });
 
     // Remove image
-    item.querySelector('[data-remove-img]').addEventListener('click', async e => {
+    item.querySelector('[data-remove-img]').addEventListener('click', e => {
       e.stopPropagation();
-      const target = editingImages[idx];
-
-      if (target.id) {
-        // Remove DB record
-        const { error } = await sb.from('project_images').delete().eq('id', target.id);
-        if (error) { toast('Failed to remove image from database', 'error'); return; }
-        // Best-effort storage delete
-        try { await deleteFile(target.path); } catch (_) {}
-      }
-
-      editingImages.splice(idx, 1);
-      editingImages.forEach((im, k) => { im.sort_order = k; });
-
-      // Ensure a cover still exists
-      if (editingImages.length && !editingImages.some(i => i.is_cover)) {
-        editingImages[0].is_cover = true;
-      }
-
+      if (savingProject) return;
+      const [target] = editingImages.splice(idx, 1);
+      releaseImagePreview(target);
+      normalizeGalleryOrder();
       renderGallery();
     });
-
     /* ── Drag-to-reorder ─────────────────────── */
     item.addEventListener('dragstart', e => {
       e.dataTransfer.setData('text/plain', String(idx));
@@ -740,7 +765,8 @@ function renderGallery() {
       item.style.outline = '';
       const fromIdx = parseInt(e.dataTransfer.getData('text/plain'), 10);
       const toIdx   = idx;
-      if (fromIdx === toIdx) return;
+      if (savingProject || !Number.isInteger(fromIdx) || fromIdx < 0 ||
+          fromIdx >= editingImages.length || fromIdx === toIdx) return;
 
       const moved = editingImages.splice(fromIdx, 1)[0];
       editingImages.splice(toIdx, 0, moved);
@@ -800,33 +826,17 @@ async function togglePublish(id, currentStatus) {
 function confirmDeleteProject(id, title) {
   showConfirm(
     `Delete <strong>${escHtml(title)}</strong>?<br><br>
-     All images and data for this project will be permanently removed.`,
+     This project and its gallery links will be deleted. Uploaded image files will be retained.`,
     () => deleteProject(id)
   );
 }
 
 async function deleteProject(id) {
   try {
-    // 1. Fetch image paths so we can remove from Storage
-    const { data: imgs } = await sb
-      .from('project_images')
-      .select('path')
-      .eq('project_id', id);
-
-    if (imgs?.length) {
-      const paths = imgs.map(i => i.path).filter(Boolean);
-      if (paths.length) {
-        await sb.storage.from(BUCKET.PROJECTS).remove(paths);
-      }
-    }
-
-    // 2. Delete image rows
-    await sb.from('project_images').delete().eq('project_id', id);
-
-    // 3. Delete project row
-    const { error } = await sb.from('projects').delete().eq('id', id);
-    if (error) throw error;
-
+    // Let the database enforce foreign keys and cascade gallery links, if configured.
+    // If deletion is rejected, do not first remove gallery rows or storage.
+    const { data, error } = await sb.from('projects').delete().eq('id', id).select('id').single();
+    if (error || !data?.id) throw error || new Error('Project was not deleted');
     toast('Project deleted', 'success');
     loadProjects();
     loadDashboard();

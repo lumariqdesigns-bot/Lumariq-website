@@ -86,32 +86,24 @@ async function init() {
    deduplicates, cover always first.
 ============================================= */
 function buildImageList(project, images) {
-  const list = [...images];
-
-  // If cover_image_url exists but isn't already in project_images, prepend it
+  const list = [];
+  const seen = new Set();
+  for (const row of images) {
+    const url = row.image_url || row.url;
+    if (!url || seen.has(url)) continue;
+    seen.add(url);
+    list.push({ ...row, url, is_cover: url === project.cover_image_url });
+  }
   if (project.cover_image_url) {
-    const alreadyIn = list.some(img => img.image_url === project.cover_image_url);
-    if (!alreadyIn) {
-      list.unshift({
-        id        : 'cover',
-        url       : project.cover_image_url,
-        is_cover  : true,
-        sort_order: -1,
-      });
-    } else {
-      // Move it to front
-      const idx = list.findIndex(img => img.url === project.cover_image_url);
-      if (idx > 0) {
-        const [cover] = list.splice(idx, 1);
-        cover.is_cover = true;
-        list.unshift(cover);
-      }
+    const idx = list.findIndex(img => img.url === project.cover_image_url);
+    if (idx < 0) {
+      list.unshift({ id: 'cover', url: project.cover_image_url, is_cover: true, sort_order: -1 });
+    } else if (idx > 0) {
+      list.unshift(list.splice(idx, 1)[0]);
     }
   }
-
   return list;
 }
-
 /* =============================================
    HERO
 ============================================= */
