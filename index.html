@@ -3,7 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>LUMARIQ — Interior Design & Visualization Studio</title>
+<title>Lumariq | Interior Design &amp; 3D Visualization Studio in Dubai</title>
+<meta name="description" content="Lumariq is a Dubai-based spatial design and 3D visualization studio for hospitality, retail, workplace and residential interiors. Explore our design portfolio and enquire about your next project.">
+<link rel="canonical" href="https://www.lumariq.com/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Lumariq | Interior Design &amp; 3D Visualization Studio in Dubai">
+<meta property="og:description" content="Spatial design and visualization for commercial brands, design studios and private clients.">
+<meta property="og:url" content="https://www.lumariq.com/">
+<meta property="og:image" content="https://www.lumariq.com/LOGO%20BLACK.png">
+<meta name="twitter:card" content="summary">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Lumariq","url":"https://www.lumariq.com/","logo":"https://www.lumariq.com/LOGO%20BLACK.png","email":"hello@lumariq.com","description":"Dubai-based spatial design and 3D visualization studio","sameAs":["https://www.instagram.com/lumariq","https://www.linkedin.com/company/lumariq/"]}</script>
 <link rel="icon" type="image/png" href="FAVICON.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@200;300;400;500&display=swap" rel="stylesheet">
@@ -457,6 +466,62 @@ a:focus-visible, button:focus-visible { outline: 1px solid var(--beige); outline
   html { scroll-behavior: auto; }
   .reveal { opacity: 1; transform: none; transition: none; }
 }
+
+/* Refined portfolio while preserving Lumariq's original Montserrat identity. */
+.hero-frames{position:absolute;inset:0;overflow:hidden}
+.hero-frame{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;opacity:0;transform:scale(1.002);transition:opacity 3600ms ease-in-out,transform 20s cubic-bezier(.2,.5,.45,1);will-change:opacity,transform}
+.hero-frame.shown{opacity:1;transform:scale(1.055)}
+.hero-section::after{background:linear-gradient(90deg,rgba(12,11,10,.62),rgba(12,11,10,.22) 75%),linear-gradient(0deg,rgba(12,11,10,.27),transparent 66%,rgba(12,11,10,.18))}
+.hero h1{text-shadow:0 2px 30px #0006}.hero h1 em{color:#E9E3D7}
+.hero-slide-controls{position:absolute;bottom:44px;right:48px;z-index:3;display:flex;gap:14px;align-items:center}
+.hero-slide-controls[hidden]{display:none}
+.hero-slide-controls button{border:0;border-bottom:1px solid transparent;background:none;color:#faf9f6;opacity:.65;font:400 .7rem var(--font-sans);padding:8px 3px;cursor:pointer}
+.hero-slide-controls button[aria-pressed=true]{opacity:1;border-color:currentColor}
+.portfolio-filters{max-width:1440px;margin:0 auto 28px;display:flex;flex-wrap:wrap;gap:12px 28px}
+.portfolio-filters button{font:400 .76rem var(--font-sans);color:#645a51;background:none;border:0;border-bottom:1px solid transparent;padding:7px 0;cursor:pointer}
+.portfolio-filters button[aria-pressed=true]{color:var(--ink);border-color:var(--ink)}
+.projects-grid{max-width:1440px;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto;gap:32px 20px}
+.projects-header{max-width:1440px;margin-bottom:32px}
+.project-card:first-child{grid-row:auto}
+.project-card .project-image,.project-card:first-child .project-image{min-height:0;aspect-ratio:4/3}
+.project-info{display:flex;align-items:center;justify-content:space-between;padding:12px 0 0}.project-category{letter-spacing:0;text-transform:none;font-size:.79rem;color:var(--ink);margin:0}
+.project-card:focus-visible,.portfolio-filters button:focus-visible{outline:2px solid var(--ink);outline-offset:5px}
+.projects-more-action{max-width:1440px;text-align:left;margin-top:36px}
+.projects-more-button{padding:8px 0;border:0;border-bottom:1px solid var(--ink);letter-spacing:0;text-transform:none;gap:12px}
+.projects-more-button:hover{background:transparent;color:#71665b}
+.gallery-modal{display:none;inset:0;margin:0;border:0;width:100%;height:100%;max-width:none;max-height:none;padding:0;background:#161513;color:#faf9f6;opacity:1;overflow:hidden}
+.gallery-modal[open]{display:flex;pointer-events:auto}.gallery-modal::backdrop{background:#161513}
+.gallery-modal-box{position:relative;width:100%;max-width:none;height:100dvh;max-height:none;display:flex;flex-direction:column}
+.gallery-modal-head{margin:0;padding:16px clamp(18px,3vw,50px);min-height:68px}
+.gallery-modal-category{font-size:.65rem;text-transform:uppercase;letter-spacing:.12em;color:var(--beige)}
+.gallery-modal-title{font-size:clamp(1.15rem,2vw,1.8rem);font-weight:400;margin:3px 0}
+.gallery-modal-meta{color:#c9c1b4;font-size:.68rem}.gallery-modal-close{border:0;width:44px;height:44px}
+.gallery-modal-grid{display:block;position:relative;overflow:visible;flex:1;min-height:0;padding:0;margin:0 clamp(52px,5vw,100px);touch-action:pan-y}
+.gallery-slide{position:absolute;inset:0 0 46px;display:flex;align-items:flex-end;justify-content:center;opacity:0;pointer-events:none;transform-origin:center bottom;transition:transform .4s cubic-bezier(.22,.8,.25,1),opacity .22s ease}
+.gallery-modal-grid .gallery-slide img{width:auto;height:auto;max-height:100%;max-width:100%;aspect-ratio:auto;object-fit:contain;box-shadow:0 12px 45px #0005;background:none;border-radius:0}
+.gallery-modal-grid{touch-action:pan-y;user-select:none;cursor:grab}.gallery-modal-grid.dragging{cursor:grabbing}.gallery-slide img{user-select:none;-webkit-user-drag:none}
+.gallery-slide[data-depth="0"]{z-index:4;opacity:1;transform:translateX(0);pointer-events:auto}
+.gallery-slide[data-depth="1"]{z-index:3;opacity:.42;transform:translateY(16px) scale(.98)}
+.gallery-slide[data-depth="2"]{z-index:2;opacity:.23;transform:translateY(31px) scale(.95)}
+.gallery-slide[data-depth="3"]{z-index:1;opacity:.12;transform:translateY(46px) scale(.92)}
+.gallery-controls{display:flex;justify-content:center;align-items:center;min-height:34px;padding:7px 0 12px}
+.gallery-controls[hidden]{display:none}.gallery-controls button{position:absolute;top:52%;transform:translateY(-50%);z-index:10;border:0;background:none;color:#faf9f6;font-size:28px;min-width:44px;height:44px;cursor:pointer}
+#galleryPrev{left:clamp(5px,1.5vw,24px)}#galleryNext{right:clamp(5px,1.5vw,24px)}#galleryCount{font-size:.7rem;letter-spacing:.15em}
+@media(max-width:900px){.hero-slide-controls{right:23px;bottom:22px}.projects-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 10px}.portfolio-filters{gap:6px 18px}.gallery-modal-grid{margin:0 12px}.gallery-controls{min-height:58px;padding:8px 0 14px;gap:24px}.gallery-controls button{position:static;transform:none}.gallery-modal-head{padding:12px 18px}}
+@media(prefers-reduced-motion:reduce){.hero-frame,.hero-frame.shown{transform:none;transition:none;will-change:auto}.gallery-slide{transition:none}}
+
+
+/* Native horizontal image carousel; no wrapping, no scripted fade or cropping. */
+.gallery-modal-grid{display:flex;align-items:center;position:relative;flex:1;min-height:0;gap:clamp(12px,1.5vw,22px);padding:0 3% 12px;margin:0 clamp(44px,4.5vw,85px);overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior:contain;touch-action:pan-x pinch-zoom;user-select:none;cursor:grab}
+.gallery-modal-grid::-webkit-scrollbar{display:none}
+.gallery-modal-grid.dragging{scroll-snap-type:none;cursor:grabbing;scroll-behavior:auto}
+.gallery-modal-grid .gallery-slide{position:relative;inset:auto;flex:0 0 100%;width:auto;height:100%;max-width:none;min-width:0;display:flex;align-items:center;justify-content:center;scroll-snap-align:center;scroll-snap-stop:always;pointer-events:auto;opacity:.46;transform:none;transition:opacity .18s ease;z-index:auto;overflow:visible;border-radius:0}
+.gallery-modal-grid .gallery-slide[data-depth="0"]{opacity:1;transform:none;z-index:auto}
+.gallery-modal-grid .gallery-slide img{object-fit:contain;display:block;width:auto;height:auto;max-width:100%;max-height:100%;border-radius:0;box-shadow:none;user-select:none;-webkit-user-drag:none}
+.gallery-controls button:disabled{opacity:.17;cursor:default;pointer-events:none}
+@media(max-width:900px){.gallery-modal-grid{margin:0 8px;padding:0 2% 8px;gap:10px}}
+@media(prefers-reduced-motion:reduce){.gallery-modal-grid .gallery-slide{transition:none}}
+
 </style>
 </head>
 <body>
@@ -486,20 +551,38 @@ a:focus-visible, button:focus-visible { outline: 1px solid var(--beige); outline
 ============================================= -->
 <section class="hero">
   <div class="hero-content">
-    <span class="label hero-label">Interior Design & Visualization</span>
+    <span class="label hero-label">Spatial design &amp; visualization · Dubai</span>
     <h1 id="heroTitle">We design what you <em>feel.</em></h1>
-    <p class="hero-para" id="heroPara">Interior and exterior design and visualization for the UAE, Saudi Arabia, India and Qatar.</p>
+    <p class="hero-para" id="heroPara">Spatial design and photorealistic visualization for hospitality, retail, workplaces and residential interiors.</p>
     <a href="#projects" class="arrow-link" style="color: var(--offwhite);">Explore our work</a>
   </div>
 
   <div class="hero-section">
-    <img src="" alt="Lumariq interior design render" class="hero-image" style="opacity:0;transition:opacity 0.6s ease;" />
+    <div class="hero-frames" id="heroFrames" aria-hidden="true"></div>
   </div>
 
-  <div class="hero-scroll-indicator">
-    <div class="scroll-line"></div>
-    <span>Scroll</span>
+  <div class="hero-slide-controls" id="heroSlideControls" aria-label="Hero slideshow" hidden></div>
+</section>
+
+<!-- =============================================
+     WORK
+============================================= -->
+<section class="projects" id="projects">
+  <div class="projects-header">
+    <span class="label reveal">03 — Featured Work</span>
+    <h2 class="reveal reveal-delay-1">Selected <em>projects</em></h2>
   </div>
+  <div class="portfolio-filters" id="portfolioFilters" aria-label="Filter projects"></div>
+  <div class="projects-grid" id="projectsGrid" aria-live="polite">
+    <!-- Featured projects will be loaded dynamically -->
+  </div>
+  <div class="projects-more-action" id="projectsMoreAction" hidden>
+    <button type="button" class="projects-more-button" id="projectsMoreButton" aria-expanded="false" aria-controls="projectsGrid">
+      <span id="projectsMoreLabel">View all projects</span>
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+    </button>
+  </div>
+
 </section>
 
 <!-- =============================================
@@ -513,9 +596,9 @@ a:focus-visible, button:focus-visible { outline: 1px solid var(--beige); outline
     <div class="about-right">
       <span class="label about-label reveal">01 — About</span>
       <h2 class="reveal reveal-delay-1">Design that begins<br>with a <em>feeling.</em></h2>
-      <p class="reveal reveal-delay-1">At Lumariq, we believe the spaces around you shape how you feel — and that feeling is worth designing for.</p>
-      <p class="reveal reveal-delay-2">Our work begins with clarity: understanding not just what a space should look like, but how it should feel — then designing every element to honour that intention.</p>
-      <p class="reveal reveal-delay-2">From concept to final visualization, every project is precise, considered, and entirely yours.</p>
+      <p class="reveal reveal-delay-1">Lumariq is a Dubai-based spatial design and visualization partner for commercial brands, hospitality businesses, design studios and private clients.</p>
+      <p class="reveal reveal-delay-2">We translate your brief into considered concepts, layouts, material palettes and photorealistic visuals.</p>
+      <p class="reveal reveal-delay-2">We focus on design and visualization, not fit-out construction, so clients can make confident decisions before they build.</p>
     </div>
   </div>
 </section>
@@ -530,7 +613,7 @@ a:focus-visible, button:focus-visible { outline: 1px solid var(--beige); outline
       <h2 class="reveal reveal-delay-1">What we <em>create</em></h2>
     </div>
     <div class="services-header-right">
-      <p class="reveal">Design and visualization services for clients who want their spaces felt before they are built.</p>
+      <p class="reveal">Design and visualization services for hospitality, retail, workplace and residential interiors.</p>
     </div>
   </div>
 
@@ -542,8 +625,8 @@ a:focus-visible, button:focus-visible { outline: 1px solid var(--beige); outline
     </div>
     <div class="service-row reveal">
       <span class="service-row-num">02</span>
-      <h3 class="service-row-title">Exterior Design</h3>
-      <p class="service-row-desc">Architectural exterior concepts crafted to shape presence, proportion, and visual identity.</p>
+      <h3 class="service-row-title">Concept Development</h3>
+      <p class="service-row-desc">Mood boards, material direction and spatial concepts developed around your brief.</p>
     </div>
     <div class="service-row reveal">
       <span class="service-row-num">03</span>
@@ -568,25 +651,6 @@ a:focus-visible, button:focus-visible { outline: 1px solid var(--beige); outline
   </div>
 </section>
 
-<!-- =============================================
-     WORK
-============================================= -->
-<section class="projects" id="projects">
-  <div class="projects-header">
-    <span class="label reveal">03 — Featured Work</span>
-    <h2 class="reveal reveal-delay-1">Selected <em>projects</em></h2>
-  </div>
-  <div class="projects-grid" id="projectsGrid">
-    <!-- Featured projects will be loaded dynamically -->
-  </div>
-  <div class="projects-more-action" id="projectsMoreAction" hidden>
-    <button type="button" class="projects-more-button" id="projectsMoreButton" aria-expanded="false" aria-controls="projectsMoreGrid">
-      <span id="projectsMoreLabel">View all projects</span>
-      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
-    </button>
-  </div>
-  <div class="projects-more-grid" id="projectsMoreGrid" role="region" aria-label="More projects" hidden></div>
-</section>
 
 <!-- =============================================
      PROCESS
@@ -635,7 +699,7 @@ a:focus-visible, button:focus-visible { outline: 1px solid var(--beige); outline
   <div class="cta-inner">
     <span class="label reveal">Begin Something Extraordinary</span>
     <h2 class="reveal reveal-delay-1">Let's create something <em>timeless.</em></h2>
-    <p class="cta-sub reveal reveal-delay-1">We work with a small number of exceptional clients each year. If you are ready to begin, we would be honoured to hear from you.</p>
+    <p class="cta-sub reveal reveal-delay-1">Have a space in mind? Share your brief, and we will help you define the right design direction.</p>
     <div class="cta-buttons reveal reveal-delay-2">
       <a href="#contact" class="arrow-link" id="getInTouchBtn" data-email="hello@lumariq.com">Get in touch</a>
       <a href="https://wa.me/971547073369?text=Hi%20Lumariq%2C%20I%27d%20like%20to%20enquire%20about%20a%20project." class="arrow-link" target="_blank" rel="noopener">WhatsApp</a>
@@ -654,7 +718,8 @@ a:focus-visible, button:focus-visible { outline: 1px solid var(--beige); outline
     </div>
     <a href="mailto:hello@lumariq.com" class="footer-mail">hello@lumariq.com</a>
     <div class="social-links">
-      <a href="https://www.instagram.com/lumariq">Instagram</a>
+      <a href="https://www.instagram.com/lumariq" target="_blank" rel="noopener">Instagram</a>
+      <a href="https://wa.me/971547073369?text=Hi%20Lumariq%2C%20I%27d%20like%20to%20enquire%20about%20a%20project." target="_blank" rel="noopener">WhatsApp</a>
       <a href="https://www.linkedin.com/company/lumariq/" target="_blank" rel="noopener">LinkedIn</a>
     </div>
     <div class="footer-bottom">
@@ -664,19 +729,22 @@ a:focus-visible, button:focus-visible { outline: 1px solid var(--beige); outline
 </footer>
 
 <!-- Project gallery popup -->
-<div class="gallery-modal" id="galleryModal" role="dialog" aria-modal="true" aria-labelledby="galleryModalTitle" aria-hidden="true">
+<dialog class="gallery-modal" id="galleryModal" aria-labelledby="galleryModalTitle">
   <div class="gallery-modal-box">
     <div class="gallery-modal-head">
-      <span class="gallery-modal-title" id="galleryModalTitle"></span>
+      <div><div class="gallery-modal-category" id="galleryModalCategory"></div><h2 class="gallery-modal-title" id="galleryModalTitle"></h2><div class="gallery-modal-meta" id="galleryModalMeta"></div></div>
       <button class="gallery-modal-close" id="galleryModalClose" aria-label="Close">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
           <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
         </svg>
       </button>
     </div>
-    <div class="gallery-modal-grid" id="galleryModalGrid"></div>
+    <div class="gallery-modal-grid" id="galleryModalGrid" aria-label="Project images"></div>
+    <div class="gallery-controls" id="galleryControls" hidden>
+      <button type="button" id="galleryPrev" aria-label="Previous image">←</button><span id="galleryCount" aria-live="polite"></span><button type="button" id="galleryNext" aria-label="Next image">→</button>
+    </div>
   </div>
-</div>
+</dialog>
 
 <!-- =============================================
      JAVASCRIPT
@@ -741,7 +809,8 @@ getInTouchBtn?.addEventListener('click', (e) => {
 /* ----- Smooth anchor scroll ----- */
 document.querySelectorAll('a[href^="#"]').forEach(anchor => {
   anchor.addEventListener('click', function (e) {
-    const target = document.querySelector(this.getAttribute('href'));
+    const href = this.getAttribute('href');
+    const target = href === "#" ? document.documentElement : document.querySelector(href);
     if (target) { e.preventDefault(); target.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   });
 });

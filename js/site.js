@@ -61,20 +61,14 @@ async function loadSiteSettings() {
   const s = rows[0];
 
   /* ── Hero image ────────────────────────── */
- if (s.hero_image_url) {
-    const heroImg = document.querySelector('.hero-section img.hero-image');
-    if (heroImg) {
-      heroImg.src = s.hero_image_url;
-      heroImg.onload = () => { heroImg.style.opacity = '1'; };
-    }
-  }
+  heroSettings = s;
   /* ── Hero title ────────────────────────── */
   if (s.hero_title) {
     const heroH1 = document.querySelector('.hero h1');
     if (heroH1) {
       const words = s.hero_title.trim().split(' ');
       const last  = words.pop();
-      heroH1.innerHTML = words.join(' ') + (words.length ? '<br>' : '') + `<em>${esc(last)}</em>`;
+      heroH1.innerHTML = esc(words.join(' ')) + (words.length ? '<br>' : '') + `<em>${esc(last)}</em>`;
     }
   }
 
@@ -88,7 +82,7 @@ async function loadSiteSettings() {
   if (s.about_image_url) {
     const aboutInner = document.querySelector('.about-image-inner');
     if (aboutInner) {
-      aboutInner.style.backgroundImage    = `url('${s.about_image_url}')`;
+      aboutInner.style.backgroundImage = 'url(' + JSON.stringify(s.about_image_url) + ')';
       aboutInner.style.backgroundSize     = 'cover';
       aboutInner.style.backgroundPosition = 'center';
     }
@@ -112,6 +106,8 @@ async function loadSiteSettings() {
       a.textContent = s.contact_email;
     });
   }
+
+  if (s.contact_email) document.getElementById('getInTouchBtn')?.setAttribute('data-email', s.contact_email);
 
   /* ── Footer tagline ────────────────────── */
   if (s.footer_tagline) {
@@ -197,85 +193,101 @@ async function loadTestimonials() {
    4. FEATURED PROJECTS
    Fills #projectsGrid with clickable cards.
 ============================================= */
+let heroSettings = {};
+let publicProjects = [];
+const FILTERS = ['All','Commercial','Residential','Workplace','Cafés & restaurants','Retail','Bedrooms','Bathrooms','Kitchens','Living spaces'];
+function projectCategory(project) {
+  const c = String(project.category || '').toLowerCase();
+  if (/bath|toilet|\bwc\b/.test(c)) return 'Bathroom';
+  if (/bedroom/.test(c)) return 'Bedroom';
+  if (/kitchen/.test(c)) return 'Kitchen';
+  if (/living|dining/.test(c)) return 'Living & dining';
+  if (/residence|residential/.test(c)) return 'Residential';
+  if (/office|workplace/.test(c)) return 'Workplace';
+  if (/hospitality|cafe|café|restaurant/.test(c)) return 'Café & restaurant';
+  if (/retail/.test(c)) return 'Retail';
+  if (/commercial|exhibition/.test(c)) return 'Commercial';
+  return project.category || 'Design visualization';
+}
+function categoryMatches(p, filter) {
+  if (filter === 'All') return true;
+  const c = String(p.category || ''), label = projectCategory(p);
+  if (filter === 'Commercial') return /commercial|hospitality|cafe|café|restaurant|office|workplace|retail|exhibition/i.test(c);
+  if (filter === 'Residential') return /residential|residence|bedroom|bathroom|kitchen|living|dining|\bwc\b/i.test(c);
+  if (filter === 'Living spaces') return /living|dining/i.test(c) && !/bedroom|bathroom/i.test(c);
+  if (filter === 'Bedrooms') return /bedroom/i.test(c) && !/bathroom|kitchen|living/i.test(c);
+  if (filter === 'Bathrooms') return /bathroom|toilet|\bwc\b/i.test(c) && !/bedroom|kitchen|living/i.test(c);
+  if (filter === 'Kitchens') return /kitchen/i.test(c) && !/bedroom|bathroom|living/i.test(c);
+  return ({'Cafés & restaurants':'Café & restaurant',Bedrooms:'Bedroom',Bathrooms:'Bathroom',Kitchens:'Kitchen'}[filter] || filter) === label;
+}
 async function loadFeaturedProjects() {
   const grid = document.getElementById('projectsGrid');
-  const moreGrid = document.getElementById('projectsMoreGrid');
+  const controls = document.getElementById('portfolioFilters');
   const moreAction = document.getElementById('projectsMoreAction');
   const moreButton = document.getElementById('projectsMoreButton');
   const moreLabel = document.getElementById('projectsMoreLabel');
-  if (!grid) return;
-  grid.innerHTML = '';
-  if (moreAction) moreAction.hidden = true;
-  if (moreGrid) { moreGrid.hidden = true; moreGrid.innerHTML = ''; }
-  if (moreButton) { moreButton.setAttribute('aria-expanded', 'false'); moreButton.onclick = null; }
-  if (moreLabel) moreLabel.textContent = 'View all projects';
-
-  const { data, error } = await sb
-    .from('projects')
-    .select('id,title,category,location,year,cover_image_url,slug,featured,status,sort_order')
-    .eq('status', 'published')
-    .order('sort_order', { ascending: true });
-
-  if (error) {
-    console.error('[site.js] loadFeaturedProjects:', error);
-    return;
-  }
-
-  // Guard the public boundary and preserve the editorial three-card layout.
-  const published = (data || []).filter(project => project.status === 'published');
-  const featured = published.filter(project => project.featured === true).slice(0, 3);
-  const featuredIds = new Set(featured.map(project => project.id));
-  const additional = published.filter(project => !featuredIds.has(project.id));
-
-  if (!featured.length) {
-    grid.innerHTML = '<div style="grid-column:1/-1;padding:80px 0;text-align:center;font-style:italic;color:rgba(31,15,8,0.25);">No featured projects yet.</div>';
-  } else {
-    featured.forEach((project, index) => renderProjectCard(grid, project, index));
-  }
-
-  if (!additional.length || !moreAction || !moreGrid || !moreButton || !moreLabel) return;
-  moreAction.hidden = false;
-  let rendered = false;
-  moreButton.onclick = () => {
-    const expanded = moreButton.getAttribute('aria-expanded') === 'true';
-    moreGrid.hidden = expanded;
-    moreButton.setAttribute('aria-expanded', String(!expanded));
-    moreLabel.textContent = expanded ? 'View all projects' : 'Show fewer projects';
-    if (!expanded && !rendered) {
-      additional.forEach((project, index) => renderProjectCard(moreGrid, project, index));
-      rendered = true;
-    }
+  if (!grid || !controls) return;
+  const {data,error} = await sb.from('projects').select('id,title,category,location,year,cover_image_url,slug,featured,status,sort_order').eq('status','published').order('sort_order',{ascending:true});
+  if(error){grid.textContent='Projects are temporarily unavailable.';return;}
+  publicProjects=(data||[]).filter(p=>p.status==='published'&&p.cover_image_url);
+  publicProjects.sort((a,b)=>Number(b.featured===true)-Number(a.featured===true)||(a.sort_order??0)-(b.sort_order??0));
+  let filter='All',expanded=false;
+  const render=()=>{
+    const items=publicProjects.filter(p=>categoryMatches(p,filter));
+    grid.replaceChildren();
+    (expanded?items:items.slice(0,4)).forEach(p=>renderProjectCard(grid,p));
+    if(!items.length)grid.textContent='No projects in this category yet.';
+    moreAction.hidden=items.length<=4;
+    moreLabel.textContent=expanded?'Show fewer projects':'View all projects';
+    moreButton.setAttribute('aria-expanded',String(expanded));
   };
-}
-
-function renderProjectCard(grid, project, index) {
-  const delayClasses = ['', 'reveal-delay-1', 'reveal-delay-2', 'reveal-delay-3'];
-  const delay = delayClasses[index % delayClasses.length];
-  const meta = [project.category, project.location, project.year].filter(Boolean).join(' · ');
-  const card = document.createElement('button');
-  card.type = 'button';
-  card.className = 'project-card reveal ' + delay;
-  card.style.cssText = 'text-decoration:none;color:inherit;display:block;width:100%;text-align:left;background:none;border:none;padding:0;font:inherit;';
-  card.innerHTML = `
-    <div class="project-image">
-      <div class="project-bg"></div>
-    </div>
-    <div class="project-info">
-      <p class="project-category">${esc(meta)}</p>
-      <h3 class="project-title">${esc(project.title)}</h3>
-    </div>`;
-  const background = card.querySelector('.project-bg');
-  if (project.cover_image_url) {
-    background.style.backgroundImage = 'url(' + JSON.stringify(project.cover_image_url) + ')';
-    background.style.backgroundSize = 'cover';
-    background.style.backgroundPosition = 'center';
-  } else {
-    background.style.background = 'linear-gradient(135deg,#cfc6b4 0%,#d9d2c4 100%)';
+  controls.replaceChildren();
+  for(const f of FILTERS.filter(f=>f==='All'||publicProjects.some(p=>categoryMatches(p,f)))){
+    const b=document.createElement('button');b.type='button';b.textContent=f;b.setAttribute('aria-pressed',String(f===filter));
+    b.addEventListener('click',()=>{filter=f;expanded=false;[...controls.children].forEach(x=>x.setAttribute('aria-pressed',String(x===b)));render();});
+    controls.append(b);
   }
-  card.addEventListener('click', () => openProjectGallery(project.id, project.title));
-  grid.appendChild(card);
-  if (window._revealObserver) window._revealObserver.observe(card);
-  addCursorHover(card);
+  moreButton.onclick=()=>{expanded=!expanded;render();if(!expanded)document.getElementById('projects').scrollIntoView({block:'start'});};
+  render();
+}
+function renderProjectCard(grid,p){
+  const card=document.createElement('a');card.className='project-card reveal';card.href='project.html?id='+encodeURIComponent(p.id);
+  card.setAttribute('aria-label','Open '+projectCategory(p)+' gallery');card.style.cssText='text-decoration:none;color:inherit;display:block;';
+  const cover=document.createElement('div');cover.className='project-image';
+  const img=document.createElement('img');img.src=p.cover_image_url;img.alt=projectCategory(p)+' interior design visualization';img.loading='lazy';img.decoding='async';cover.append(img);
+  const info=document.createElement('div');info.className='project-info';
+  const category=document.createElement('p');category.className='project-category';category.textContent=projectCategory(p);
+  const arrow=document.createElement('span');arrow.textContent='↗';arrow.setAttribute('aria-hidden','true');info.append(category,arrow);card.append(cover,info);
+  card.addEventListener('click',e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button!==0)return;e.preventDefault();openProjectGallery(p.id,p.title);});
+  grid.append(card);if(window._revealObserver)window._revealObserver.observe(card);else card.classList.add('visible');addCursorHover(card);
+}
+async function initHero(){
+  const host=document.getElementById('heroFrames'), controls=document.getElementById('heroSlideControls');
+  if(!host||!controls)return;
+  const urls=[];
+  const append=u=>{if(u&&!urls.includes(u))urls.push(u);};
+  append(heroSettings.hero_image_url);
+  // Additional slides are linked through existing published projects; curated cover/hero
+  // URLs can be updated via the familiar project and settings admin.
+  for(const slug of ['portfolio-2026-14-miral-kitchen','portfolio-2026-21-umang-bedroom']) append(publicProjects.find(p=>p.slug===slug)?.cover_image_url);
+  for(const p of publicProjects.slice(0,3))append(p.cover_image_url);
+  const selected=urls.slice(0,3);
+  if(!selected.length)return;
+  const frames=[],dots=[];
+  let index=0,timer=null,paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  for(const [i,url] of selected.entries()){
+    const img=document.createElement('img');img.src=url;img.alt='';img.className='hero-frame'+(i===0?' shown':'');if(i===0)img.fetchPriority='high';host.append(img);frames.push(img);
+    const b=document.createElement('button');b.type='button';b.textContent=String(i+1).padStart(2,'0');b.setAttribute('aria-label','Show hero image '+(i+1));b.setAttribute('aria-pressed',String(i===0));controls.append(b);dots.push(b);
+    b.onclick=()=>{show(i);start();};
+  }
+  const pause=document.createElement('button');pause.type='button';controls.append(pause);
+  const show=n=>{index=(n+frames.length)%frames.length;frames.forEach((img,i)=>img.classList.toggle('shown',i===index));dots.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));};
+  const stop=()=>{clearInterval(timer);timer=null;};
+  const start=()=>{stop();if(!paused&&!document.hidden&&frames.length>1)timer=setInterval(()=>show(index+1),18000);};
+  const update=()=>{pause.textContent=paused?'▶':'Ⅱ';pause.setAttribute('aria-label',paused?'Play slideshow':'Pause slideshow');};
+  pause.onclick=()=>{paused=!paused;update();start();};controls.hidden=frames.length<2;
+  controls.addEventListener('focusin',stop);controls.addEventListener('focusout',start);
+  document.addEventListener('visibilitychange',start);update();start();
 }
 /* =============================================
    CURSOR HOVER HELPER
@@ -295,64 +307,110 @@ function addCursorHover(el) {
    Opened from a Work card — shows that project's
    photos in a grid, right here on the homepage.
 ============================================= */
-let galleryPrevOverflow = '';
-let galleryPreviousFocus = null;
-let galleryRequestSequence = 0;
-
-async function openProjectGallery(projectId, title) {
-  const modal = document.getElementById('galleryModal');
-  const grid = document.getElementById('galleryModalGrid');
-  const titleEl = document.getElementById('galleryModalTitle');
-  const closeButton = document.getElementById('galleryModalClose');
-  if (!modal || !grid || !titleEl) return;
-  const sequence = ++galleryRequestSequence;
-  titleEl.textContent = title || '';
-  grid.innerHTML = '<div class="gallery-modal-empty">Loading.</div>';
-  if (!modal.classList.contains('open')) {
-    galleryPreviousFocus = document.activeElement;
-    galleryPrevOverflow = document.body.style.overflow;
+let galleryPrevOverflow='',galleryPreviousFocus=null,galleryRequestSequence=0;
+let galleryIndex=0,galleryMoving=false,gallerySlides=[];
+const galleryModalEl=()=>document.getElementById('galleryModal');
+function showGalleryImage(n){
+  const len=gallerySlides.length;if(!len)return;galleryIndex=Math.max(0,Math.min(len-1,n));
+  gallerySlides.forEach((slide,i)=>{slide.dataset.depth=i===galleryIndex?'0':'1';slide.setAttribute('aria-hidden',String(i!==galleryIndex));});
+  document.getElementById('galleryCount').textContent=(galleryIndex+1)+' / '+len;
+  document.getElementById('galleryPrev').disabled=galleryIndex===0;document.getElementById('galleryNext').disabled=galleryIndex===len-1;
+}
+// Native, finite scroll-snap gallery. The browser handles touch and trackpad momentum.
+function createGalleryScroll(grid,getSlides,getIndex,setIndex) {
+  let desired=null, wheelAt=0, wheelTotal=0, wheelDone=false, drag=null, scrollTimer=null, raf=0;
+  const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const clampIndex=n=>Math.max(0,Math.min(getSlides().length-1,n));
+  const offset=i=>getSlides()[i].offsetLeft-getSlides()[0].offsetLeft;
+  function nearest(){
+    const list=getSlides();if(!list.length)return 0;
+    let best=0,distance=Infinity;list.forEach((_,i)=>{const d=Math.abs(grid.scrollLeft-offset(i));if(d<distance){distance=d;best=i;}});
+    return best;
   }
-  document.body.style.overflow = 'hidden';
-  modal.classList.add('open');
-  modal.setAttribute('aria-hidden', 'false');
-  closeButton?.focus();
-  try {
-    // Do not fetch gallery images for a draft or inaccessible project.
-    const { data: project, error: projectError } = await sb.from('projects')
-      .select('cover_image_url,status').eq('id', projectId).eq('status', 'published').single();
-    if (sequence !== galleryRequestSequence) return;
-    if (projectError || project?.status !== 'published') throw projectError || new Error('Project unavailable');
-    const { data: images, error: imageError } = await sb.from('project_images')
-      .select('image_url').eq('project_id', projectId).order('sort_order', { ascending: true });
-    if (sequence !== galleryRequestSequence) return;
-    if (imageError) throw imageError;
-    const urls = [];
-    if (project.cover_image_url) urls.push(project.cover_image_url);
-    (images || []).forEach(img => {
-      if (img.image_url && !urls.includes(img.image_url)) urls.push(img.image_url);
-    });
-    grid.innerHTML = urls.length
-      ? urls.map(u => `<img src="${esc(u)}" alt="" loading="lazy">`).join('')
-      : '<div class="gallery-modal-empty">No images yet for this project.</div>';
-  } catch (e) {
-    if (sequence !== galleryRequestSequence) return;
-    console.error('[site.js] openProjectGallery:', e);
-    grid.innerHTML = '<div class="gallery-modal-empty">Could not load images.</div>';
+  function update(){if(getSlides().length){const i=nearest();if(i!==getIndex())setIndex(i);}}
+  function select(i,instant=false){
+    if(!getSlides().length)return;
+    i=clampIndex(i);desired=i;
+    if(typeof grid.scrollTo!=='function'){setIndex(i);desired=null;return;}
+    if(instant||reduced()){grid.scrollTo({left:offset(i),behavior:'instant'});setIndex(i);desired=null;return;}
+    grid.scrollTo({left:offset(i),behavior:'smooth'});
   }
+  function go(dir){if(getSlides().length>1)select((desired??getIndex())+dir);}
+  function reset(){desired=null;wheelAt=0;wheelTotal=0;wheelDone=false;drag=null;clearTimeout(scrollTimer);if(raf&&typeof cancelAnimationFrame==='function')cancelAnimationFrame(raf);raf=0;grid.classList?.remove?.('dragging');if(typeof grid.scrollTo==='function')grid.scrollTo({left:0,behavior:'instant'});}
+  function sync(){select(0,true);}
+  grid.addEventListener('scroll',()=>{
+    if(!raf)raf=requestAnimationFrame(()=>{raf=0;update();});
+    clearTimeout(scrollTimer);scrollTimer=setTimeout(()=>{desired=null;update();},150);
+  },{passive:true});
+  grid.addEventListener('wheel',e=>{
+    // Horizontal trackpad scrolling is already native; convert ordinary vertical wheel gestures.
+    if(e.ctrlKey||getSlides().length<2)return;
+    if(Math.abs(e.deltaX)>Math.abs(e.deltaY)){desired=null;return;}
+    if(!e.deltaY)return;e.preventDefault();
+    const now=performance.now();if(now-wheelAt>160){wheelTotal=0;wheelDone=false;}wheelAt=now;
+    if(wheelDone)return;
+    wheelTotal+=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?120:1);
+    if(Math.abs(wheelTotal)>=22){wheelDone=true;go(wheelTotal>0?1:-1);}
+  },{passive:false});
+  // A mouse drag offers the equivalent of native finger swiping on desktops.
+  // Touch and trackpad input remain native, so there is no double animation.
+  grid.addEventListener('pointerdown',e=>{
+    if(e.pointerType!=='mouse'||e.button!==0||getSlides().length<2)return;
+    desired=null;drag={id:e.pointerId,x:e.clientX,left:grid.scrollLeft,i:getIndex(),moved:false};
+    try{grid.setPointerCapture(e.pointerId);}catch(_){}
+  });
+  grid.addEventListener('pointermove',e=>{
+    if(!drag||drag.id!==e.pointerId)return;
+    const dx=e.clientX-drag.x;if(!drag.moved&&Math.abs(dx)<7)return;
+    if(!drag.moved){drag.moved=true;grid.classList?.add('dragging');}
+    grid.scrollLeft=drag.left-dx;
+  });
+  function release(e,cancel=false){
+    if(!drag||drag.id!==e.pointerId)return;
+    const d=drag;drag=null;grid.classList?.remove('dragging');
+    try{grid.releasePointerCapture(e.pointerId);}catch(_){}
+    if(d.moved){const dx=e.clientX-d.x;select(cancel?nearest():Math.abs(dx)>45?d.i+(dx<0?1:-1):d.i);}
+  }
+  grid.addEventListener('pointerup',e=>release(e));
+  grid.addEventListener('pointercancel',e=>release(e,true));
+  grid.addEventListener('lostpointercapture',e=>release(e,true));
+  grid.addEventListener('dragstart',e=>e.preventDefault());
+  if(typeof ResizeObserver==='function')new ResizeObserver(()=>{if(getSlides().length)select(getIndex(),true);}).observe(grid);
+  return {go,reset,sync};
 }
 
-function closeProjectGallery() {
-  const modal = document.getElementById('galleryModal');
-  if (!modal || !modal.classList.contains('open')) return;
-  galleryRequestSequence++;
-  modal.classList.remove('open');
-  document.body.style.overflow = galleryPrevOverflow;
-  galleryPreviousFocus?.focus();
-  modal.setAttribute('aria-hidden', 'true');
+let galleryMotion;
+function moveGallery(dir){return galleryMotion?.go(dir);}
+async function openProjectGallery(projectId,title){
+  const modal=galleryModalEl(),grid=document.getElementById('galleryModalGrid'),titleEl=document.getElementById('galleryModalTitle'), close=document.getElementById('galleryModalClose'),controls=document.getElementById('galleryControls');
+  if(!modal||!grid||!titleEl)return;
+  galleryMotion?.reset();const seq=++galleryRequestSequence;gallerySlides=[];galleryMoving=false;galleryIndex=0;controls.hidden=true;grid.textContent='Loading images…';titleEl.textContent=title||'';
+  document.getElementById('galleryModalCategory').textContent='';document.getElementById('galleryModalMeta').textContent='';
+  if(!modal.open){galleryPreviousFocus=document.activeElement;galleryPrevOverflow=document.body.style.overflow;modal.showModal();}
+  document.body.style.overflow='hidden';close?.focus();
+  try{
+    const {data:p,error:e}=await sb.from('projects').select('title,category,location,year,cover_image_url,status').eq('id',projectId).eq('status','published').single();
+    if(seq!==galleryRequestSequence)return;if(e||p?.status!=='published')throw e||new Error('Project unavailable');
+    const {data:imgs,error:ie}=await sb.from('project_images').select('image_url').eq('project_id',projectId).order('sort_order',{ascending:true});
+    if(seq!==galleryRequestSequence)return;if(ie)throw ie;
+    titleEl.textContent=p.title;document.getElementById('galleryModalCategory').textContent=projectCategory(p);
+    document.getElementById('galleryModalMeta').textContent=[p.location,p.year].filter(Boolean).join(' · ')||'Design visualization';
+    const urls=[...new Set([p.cover_image_url,...(imgs||[]).map(i=>i.image_url)].filter(Boolean))];grid.replaceChildren();
+    if(!urls.length){grid.textContent='No images available.';return;}
+    urls.forEach((url,i)=>{const slide=document.createElement('div');slide.className='gallery-slide';const img=document.createElement('img');img.src=url;img.alt=projectCategory(p)+' — image '+(i+1);img.decoding='async';img.draggable=false;slide.append(img);gallerySlides.push(slide);grid.append(slide);});
+    controls.hidden=false;document.getElementById('galleryPrev').disabled=urls.length<2;document.getElementById('galleryNext').disabled=urls.length<2;showGalleryImage(0);galleryMotion?.sync();
+  }catch(e){if(seq===galleryRequestSequence){grid.textContent='Could not load images.';console.error('[site.js] Gallery', e);}}
 }
-window.openProjectGallery  = openProjectGallery;
-window.closeProjectGallery = closeProjectGallery;
+function closeProjectGallery(){const modal=galleryModalEl();if(modal?.open)modal.close();}
+function initGalleryControls(){
+  const modal=galleryModalEl(),grid=document.getElementById('galleryModalGrid');
+  galleryMotion=createGalleryScroll(grid,()=>gallerySlides,()=>galleryIndex,showGalleryImage);
+  modal?.addEventListener('close',()=>{galleryMotion?.reset();galleryRequestSequence++;gallerySlides=[];galleryMoving=false;grid.replaceChildren();document.body.style.overflow=galleryPrevOverflow;galleryPreviousFocus?.focus();});
+  document.getElementById('galleryPrev').onclick=()=>moveGallery(-1);document.getElementById('galleryNext').onclick=()=>moveGallery(1);
+  modal?.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();moveGallery(e.key==='ArrowRight'?1:-1);}});
 
+}
+window.openProjectGallery=openProjectGallery;window.closeProjectGallery=closeProjectGallery;
 async function bootSite() {
   // Expose the IntersectionObserver so dynamic content can use it
   window._revealObserver = new IntersectionObserver(entries => {
@@ -363,12 +421,14 @@ async function bootSite() {
   document.querySelectorAll('.reveal').forEach(el => window._revealObserver.observe(el));
 
   // Load everything in parallel — fastest possible paint
+  initGalleryControls();
   await Promise.allSettled([
     loadSiteSettings(),
     loadServices(),
     loadTestimonials(),
     loadFeaturedProjects(),
   ]);
+  await initHero();
 }
 
 bootSite();
