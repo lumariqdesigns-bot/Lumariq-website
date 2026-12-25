@@ -68,7 +68,7 @@ async function loadSiteSettings() {
     if (heroH1) {
       const words = s.hero_title.trim().split(' ');
       const last  = words.pop();
-      heroH1.innerHTML = esc(words.join(' ')) + (words.length ? '<br>' : '') + `<em>${esc(last)}</em>`;
+      heroH1.innerHTML = s.hero_title.trim() === 'We design what you feel.' ? 'We design<br>what you <em>feel.</em>' : esc(words.join(' ')) + (words.length ? ' ' : '') + `<em>${esc(last)}</em>`;
     }
   }
 
@@ -82,7 +82,7 @@ async function loadSiteSettings() {
   if (s.about_image_url) {
     const aboutInner = document.querySelector('.about-image-inner');
     if (aboutInner) {
-      aboutInner.style.backgroundImage = 'url(' + JSON.stringify(s.about_image_url) + ')';
+      if (aboutInner.tagName === 'IMG') aboutInner.src=s.about_image_url; else aboutInner.style.backgroundImage = 'url(' + JSON.stringify(s.about_image_url) + ')';
       aboutInner.style.backgroundSize     = 'cover';
       aboutInner.style.backgroundPosition = 'center';
     }
@@ -94,7 +94,7 @@ async function loadSiteSettings() {
     if (aboutPs.length) {
       const paras = s.about_text.split(/\n\n+/).filter(Boolean);
       aboutPs.forEach((p, i) => {
-        if (paras[i] !== undefined) p.textContent = paras[i];
+        if (paras[i] !== undefined) { p.textContent = paras[i]; p.hidden=false; } else p.hidden=true;
       });
     }
   }
@@ -103,7 +103,7 @@ async function loadSiteSettings() {
   if (s.contact_email) {
     document.querySelectorAll('a[href^="mailto:"]').forEach(a => {
       a.href        = 'mailto:' + s.contact_email;
-      a.textContent = s.contact_email;
+      const textNode=[...a.childNodes].find(n=>n.nodeType===3); if(textNode) textNode.textContent=s.contact_email+' '; else a.prepend(document.createTextNode(s.contact_email+' '));
     });
   }
 
@@ -112,7 +112,7 @@ async function loadSiteSettings() {
   /* ── Footer tagline ────────────────────── */
   if (s.footer_tagline) {
     const footerP = document.querySelector('.footer-brand p');
-    if (footerP) footerP.textContent = s.footer_tagline;
+    if (footerP) footerP.textContent = s.footer_tagline; else { const f=document.querySelector('.footer-brand'); if(f){const p=document.createElement('p');p.textContent=s.footer_tagline;f.append(p);} }
   }
 
   /* ── Social links ───────────────────────── */
@@ -151,8 +151,8 @@ async function loadServices() {
   if (!grid) return;
 
   grid.innerHTML = data.map((svc, i) => `
-    <div class="service-row reveal">
-      <span class="service-row-num">${String(i + 1).padStart(2, '0')}</span>
+    <div class="service service-row">
+      <span class="number service-row-num">${String(i + 1).padStart(2, '0')}</span>
       <h3 class="service-row-title">${esc(svc.title)}</h3>
       <p class="service-row-desc">${esc(svc.description || '')}</p>
     </div>`).join('');
@@ -195,7 +195,7 @@ async function loadTestimonials() {
 ============================================= */
 let heroSettings = {};
 let publicProjects = [];
-const FILTERS = ['All','Commercial','Residential','Workplace','Cafés & restaurants','Retail','Bedrooms','Bathrooms','Kitchens','Living spaces'];
+const FILTERS = ['All','Commercial','Residential','Workplace','Cafés & restaurants','Retail','Bedrooms','Kitchens','Living spaces','Bathrooms'];
 function projectCategory(project) {
   const c = String(project.category || '').toLowerCase();
   if (/bath|toilet|\bwc\b/.test(c)) return 'Bathroom';
@@ -243,7 +243,7 @@ async function loadFeaturedProjects() {
   };
   controls.replaceChildren();
   for(const f of FILTERS.filter(f=>f==='All'||publicProjects.some(p=>categoryMatches(p,f)))){
-    const b=document.createElement('button');b.type='button';b.textContent=f;b.setAttribute('aria-pressed',String(f===filter));
+    const b=document.createElement('button');b.type='button';b.className='filter';b.textContent=f;b.setAttribute('aria-pressed',String(f===filter));
     b.addEventListener('click',()=>{filter=f;expanded=false;[...controls.children].forEach(x=>x.setAttribute('aria-pressed',String(x===b)));render();});
     controls.append(b);
   }
@@ -251,13 +251,13 @@ async function loadFeaturedProjects() {
   render();
 }
 function renderProjectCard(grid,p){
-  const card=document.createElement('a');card.className='project-card reveal';card.href='project.html?id='+encodeURIComponent(p.id);
+  const card=document.createElement('a');card.className='card project-card';card.href='project.html?id='+encodeURIComponent(p.id);
   card.setAttribute('aria-label','Open '+projectCategory(p)+' gallery');card.style.cssText='text-decoration:none;color:inherit;display:block;';
-  const cover=document.createElement('div');cover.className='project-image';
+  const cover=document.createElement('div');cover.className='cover project-image';
   const img=document.createElement('img');img.src=p.cover_image_url;img.alt=projectCategory(p)+' interior design visualization';img.loading='lazy';img.decoding='async';cover.append(img);
-  const info=document.createElement('div');info.className='project-info';
-  const category=document.createElement('p');category.className='project-category';category.textContent=projectCategory(p);
-  const arrow=document.createElement('span');arrow.textContent='↗';arrow.setAttribute('aria-hidden','true');info.append(category,arrow);card.append(cover,info);
+  const info=document.createElement('div');info.className='cardline project-info';
+  const category=document.createElement('p');category.className='label project-category';category.textContent=projectCategory(p);
+  const arrow=document.createElement('span');arrow.className='arrow';arrow.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19L19 5M8 5h11v11"/></svg>';arrow.setAttribute('aria-hidden','true');info.append(category,arrow);card.append(cover,info);
   card.addEventListener('click',e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button!==0)return;e.preventDefault();openProjectGallery(p.id,p.title);});
   grid.append(card);if(window._revealObserver)window._revealObserver.observe(card);else card.classList.add('visible');addCursorHover(card);
 }
@@ -273,6 +273,7 @@ async function initHero(){
   for(const p of publicProjects.slice(0,3))append(p.cover_image_url);
   const selected=urls.slice(0,3);
   if(!selected.length)return;
+  host.replaceChildren();controls.replaceChildren();
   const frames=[],dots=[];
   let index=0,timer=null,paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
   for(const [i,url] of selected.entries()){
@@ -355,7 +356,7 @@ function createGalleryScroll(grid,getSlides,getIndex,setIndex) {
   // A mouse drag offers the equivalent of native finger swiping on desktops.
   // Touch and trackpad input remain native, so there is no double animation.
   grid.addEventListener('pointerdown',e=>{
-    if(e.pointerType!=='mouse'||e.button!==0||getSlides().length<2)return;
+    if(!['mouse','touch','pen'].includes(e.pointerType)||e.isPrimary===false||e.button!==0||getSlides().length<2)return;
     desired=null;drag={id:e.pointerId,x:e.clientX,left:grid.scrollLeft,i:getIndex(),moved:false};
     try{grid.setPointerCapture(e.pointerId);}catch(_){}
   });
@@ -397,7 +398,7 @@ async function openProjectGallery(projectId,title){
     document.getElementById('galleryModalMeta').textContent=[p.location,p.year].filter(Boolean).join(' · ')||'Design visualization';
     const urls=[...new Set([p.cover_image_url,...(imgs||[]).map(i=>i.image_url)].filter(Boolean))];grid.replaceChildren();
     if(!urls.length){grid.textContent='No images available.';return;}
-    urls.forEach((url,i)=>{const slide=document.createElement('div');slide.className='gallery-slide';const img=document.createElement('img');img.src=url;img.alt=projectCategory(p)+' — image '+(i+1);img.decoding='async';img.draggable=false;slide.append(img);gallerySlides.push(slide);grid.append(slide);});
+    urls.forEach((url,i)=>{const slide=document.createElement('div');slide.className='slide gallery-slide';const img=document.createElement('img');img.src=url;img.alt=projectCategory(p)+' — image '+(i+1);img.decoding='async';img.draggable=false;slide.append(img);gallerySlides.push(slide);grid.append(slide);});
     controls.hidden=false;document.getElementById('galleryPrev').disabled=urls.length<2;document.getElementById('galleryNext').disabled=urls.length<2;showGalleryImage(0);galleryMotion?.sync();
   }catch(e){if(seq===galleryRequestSequence){grid.textContent='Could not load images.';console.error('[site.js] Gallery', e);}}
 }
