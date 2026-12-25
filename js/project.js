@@ -53,6 +53,7 @@ async function init() {
     .from('projects')
     .select('*')
     .eq('id', projectId)
+    .eq('status', 'published')
     .single();
 
   if (pErr || !project) {

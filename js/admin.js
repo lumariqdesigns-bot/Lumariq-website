@@ -236,6 +236,13 @@ async function loadProjects() {
 
     if (error) throw error;
     allProjects = data || [];
+    const categoryFilter = document.getElementById('projectCatFilter');
+    if (categoryFilter) {
+      const prev = categoryFilter.value;
+      categoryFilter.replaceChildren(new Option('All categories',''));
+      [...new Set(allProjects.map(p=>p.category).filter(Boolean))].sort().forEach(c=>categoryFilter.add(new Option(c,c)));
+      if ([...categoryFilter.options].some(o=>o.value===prev))categoryFilter.value=prev;
+    }
     renderFilteredProjects();
   } catch (e) {
     logError('loadProjects', e);
